@@ -15,7 +15,7 @@ function T(n) {
   }
   if (cache[n] != undefined) return cache[n];
 
-  const value = T(n - 1) + (n + 1);
+  const value = ((n + 1) * (n + 2)) / 2;
   cache[n] = value;
   return value;
 }
