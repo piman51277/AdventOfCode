@@ -1,129 +1,127 @@
 const fs = require("fs");
 const input = fs.readFileSync("input.txt", "utf8").trim().split("\n");
-const grid = input.map((line) => line.split(""));
-const height = grid.length;
-const width = grid[0].length;
+const rawGrid = input.map((line) => line.split(""));
+const height = rawGrid.length;
+const width = rawGrid[0].length;
 
-function getNeighborsLocation(x, y) {
-  var neighbors = [
-    //orth
-    x > 0 ? [x - 1, y] : null,
-    x < grid[0].length - 1 ? [x + 1, y] : null,
-    y > 0 ? [x, y - 1] : null,
-    y < grid.length - 1 ? [x, y + 1] : null,
-  ];
-  return neighbors.filter((k) => k !== null);
+//Utilities
+
+//char map
+const charMapOriginal = {
+  "": "#",
+  dl: "7",
+  dr: "F",
+  du: "|",
+  lr: "-",
+  lu: "J",
+  ru: "L",
+  x: ".",
+};
+const charMapFancy = {
+  "": "█",
+  dl: "╗",
+  dr: "╔",
+  du: "║",
+  lr: "═",
+  lu: "╝",
+  ru: "╚",
+  x: "•",
+};
+const charMap = charMapOriginal;
+
+//parse cells to subset of "lrudx"
+//for Left Right Up Down Xunknown
+
+const allDirSet = new Set(["l", "r", "u", "d"]);
+
+const grid = [];
+for (let y = 0; y < height; y++) {
+  const row = [];
+  for (let x = 0; x < width; x++) {
+    const char = rawGrid[y][x];
+
+    if (char == ".") {
+      row.push(new Set(["x"]));
+    } else if (char == "|") {
+      row.push(new Set(["u", "d"]));
+    } else if (char == "-") {
+      row.push(new Set(["l", "r"]));
+    } else if (char == "F") {
+      row.push(new Set(["d", "r"]));
+    } else if (char == "7") {
+      row.push(new Set(["d", "l"]));
+    } else if (char == "L") {
+      row.push(new Set(["u", "r"]));
+    } else if (char == "J") {
+      row.push(new Set(["u", "l"]));
+    } else {
+      row.push(new Set());
+    }
+  }
+  grid.push(row);
 }
+
+function printGrid() {
+  console.log();
+
+  for (let y = 0; y < height; y++) {
+    let row = "";
+    for (let x = 0; x < width; x++) {
+      const elem = grid[y][x];
+      const key = [...elem].sort().join("");
+      row += charMap[key];
+    }
+    console.log(row);
+  }
+}
+
 while (true) {
   let updated = false;
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      if (grid[y][x] != ".") continue;
+      if (!grid[y][x].has("x")) continue;
 
-      let hasUp =
-        y > 0 &&
-        (grid[y - 1][x] == "F" ||
-          grid[y - 1][x] == "7" ||
-          grid[y - 1][x] == "|");
-      let hasDown =
-        y < height - 1 &&
-        (grid[y + 1][x] == "L" ||
-          grid[y + 1][x] == "J" ||
-          grid[y + 1][x] == "|");
-      let hasLeft =
-        x > 0 &&
-        (grid[y][x - 1] == "F" ||
-          grid[y][x - 1] == "L" ||
-          grid[y][x - 1] == "-");
-      let hasRight =
-        x < width - 1 &&
-        (grid[y][x + 1] == "7" ||
-          grid[y][x + 1] == "J" ||
-          grid[y][x + 1] == "-");
+      let hasUp = y > 0 && grid[y - 1][x].has("d");
+      let hasDown = y < height - 1 && grid[y + 1][x].has("u");
+      let hasLeft = x > 0 && grid[y][x - 1].has("r");
+      let hasRight = x < width - 1 && grid[y][x + 1].has("l");
 
-      let connectCount = 0;
-      if (hasUp) connectCount++;
-      if (hasDown) connectCount++;
-      if (hasLeft) connectCount++;
-      if (hasRight) connectCount++;
+      const connectSet = new Set();
+      if (hasUp) connectSet.add("u");
+      if (hasDown) connectSet.add("d");
+      if (hasLeft) connectSet.add("l");
+      if (hasRight) connectSet.add("r");
 
-      //we can't properly handle cases with more than 2 connections
-      if (connectCount > 2) continue;
-
-      if (hasUp && hasDown) {
-        grid[y][x] = "|";
+      //if there's exactly 2, resolve immediatley
+      if (connectSet.size == 2) {
+        grid[y][x] = connectSet;
         updated = true;
-      } else if (hasRight && hasLeft) {
-        grid[y][x] = "-";
-        updated = true;
-      } else if (hasUp && hasRight) {
-        grid[y][x] = "L";
-        updated = true;
-      } else if (hasUp && hasLeft) {
-        grid[y][x] = "J";
-        updated = true;
-      } else if (hasDown && hasRight) {
-        grid[y][x] = "F";
-        updated = true;
-      } else if (hasDown && hasLeft) {
-        grid[y][x] = "7";
-        updated = true;
+        continue;
       }
 
-      //handle blockages
-      let isBlockedUp =
-        y == 0 ||
-        grid[y - 1][x] == "#" ||
-        grid[y - 1][x] == "L" ||
-        grid[y - 1][x] == "J" ||
-        grid[y - 1][x] == "-";
-      let isBlockedDown =
-        y == height - 1 ||
-        grid[y + 1][x] == "#" ||
-        grid[y + 1][x] == "F" ||
-        grid[y + 1][x] == "7" ||
-        grid[y + 1][x] == "-";
-      let isBlockedLeft =
-        x == 0 ||
-        grid[y][x - 1] == "#" ||
-        grid[y][x - 1] == "7" ||
-        grid[y][x - 1] == "J" ||
-        grid[y][x - 1] == "|";
-      let isBlockedRight =
-        x == width - 1 ||
-        grid[y][x + 1] == "#" ||
-        grid[y][x + 1] == "F" ||
-        grid[y][x + 1] == "L" ||
-        grid[y][x + 1] == "|";
+      let openUp =
+        y > 0 && (grid[y - 1][x].has("d") || grid[y - 1][x].has("x"));
+      let openDown =
+        y < height - 1 && (grid[y + 1][x].has("u") || grid[y + 1][x].has("x"));
+      let openLeft =
+        x > 0 && (grid[y][x - 1].has("r") || grid[y][x - 1].has("x"));
+      let openRight =
+        x < width - 1 && (grid[y][x + 1].has("l") || grid[y][x + 1].has("x"));
 
-      let blockCount = 0;
-      if (isBlockedUp) blockCount++;
-      if (isBlockedDown) blockCount++;
-      if (isBlockedLeft) blockCount++;
-      if (isBlockedRight) blockCount++;
+      const blockSet = new Set();
+      if (!openUp) blockSet.add("u");
+      if (!openDown) blockSet.add("d");
+      if (!openLeft) blockSet.add("l");
+      if (!openRight) blockSet.add("r");
 
-      //if more than 2 are blocked we can't handle
-      if (blockCount > 2) continue;
+      const possSet = allDirSet.difference(blockSet);
 
-      if (isBlockedUp && isBlockedDown) {
-        grid[y][x] = "-";
+      //if there's exactly 2, resolve immediatley
+      if (possSet.size == 2) {
+        grid[y][x] = possSet;
         updated = true;
-      } else if (isBlockedRight && isBlockedLeft) {
-        grid[y][x] = "|";
-        updated = true;
-      } else if (isBlockedUp && isBlockedRight) {
-        grid[y][x] = "7";
-        updated = true;
-      } else if (isBlockedUp && isBlockedLeft) {
-        grid[y][x] = "F";
-        updated = true;
-      } else if (isBlockedDown && isBlockedRight) {
-        grid[y][x] = "J";
-        updated = true;
-      } else if (isBlockedDown && isBlockedLeft) {
-        grid[y][x] = "L";
-        updated = true;
+        continue;
       }
     }
   }
@@ -131,22 +129,24 @@ while (true) {
   if (!updated) break;
 }
 
+console.log("final:");
+printGrid();
+
 let baseTimeTable = {
-  "|": 2,
-  "-": 3,
-  F: 5,
-  7: 7,
-  L: 11,
-  J: 13,
-  "#": 0,
+  du: 2,
+  lr: 3,
+  dr: 5,
+  dl: 7,
+  ru: 11,
+  lu: 13,
+  "": 0,
 };
 
 let score = 0;
 for (let y = 0; y < height; y++) {
   for (let x = 0; x < width; x++) {
-    if (grid[y][x] == ".") continue;
-    const base = baseTimeTable[grid[y][x]];
-
+    if (grid[y][x].has("x")) continue;
+    const base = baseTimeTable[[...grid[y][x]].sort().join("")];
     score += (y + 1000 * x + 1) * base;
   }
 }
